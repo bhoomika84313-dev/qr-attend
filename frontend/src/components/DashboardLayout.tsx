@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../api";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth, Role } from "../auth";
 import { fullPath, navFor } from "../nav";
@@ -8,7 +9,28 @@ export default function DashboardLayout({ role }: { role: Role }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
   const items = navFor(role);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function refresh() {
+      try {
+        const r = await api<{ unread: number }>("/api/notifications/summary");
+        if (!cancelled) setUnread(r.unread);
+      } catch {
+        // the badge is optional
+      }
+    }
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener("qrattend-notifications-changed", refresh);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener("qrattend-notifications-changed", refresh);
+    };
+  }, []);
 
   async function handleLogout() {
     await logout();
@@ -32,6 +54,7 @@ export default function DashboardLayout({ role }: { role: Role }) {
               className={({ isActive }) => (isActive ? "side-link active" : "side-link")}
             >
               {item.label}
+              {item.path === "notifications" && unread > 0 && <span className="nav-badge">{unread}</span>}
             </NavLink>
           ))}
           <button className="side-link logout-link" onClick={handleLogout}>Logout</button>

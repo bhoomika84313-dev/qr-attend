@@ -137,3 +137,220 @@ class ResetPasswordRequest(BaseModel):
         if self.password != self.confirm_password:
             raise ValueError("Password and confirm password do not match")
         return self
+
+
+class ClassIn(BaseModel):
+    name: str
+    department: str
+    semester: int
+    section: str
+    radius_m: int = 100
+    latitude: float | None = None
+    longitude: float | None = None
+
+    @field_validator("name")
+    @classmethod
+    def v_name(cls, v):
+        return clean_text(v, "Class name", 100)
+
+    @field_validator("department")
+    @classmethod
+    def v_department(cls, v):
+        return clean_text(v, "Department", 80)
+
+    @field_validator("semester")
+    @classmethod
+    def v_semester(cls, v):
+        if v < 1 or v > 8:
+            raise ValueError("Semester must be between 1 and 8")
+        return v
+
+    @field_validator("section")
+    @classmethod
+    def v_section(cls, v):
+        return clean_text(v, "Section", 10).upper()
+
+    @field_validator("radius_m")
+    @classmethod
+    def v_radius(cls, v):
+        if v < 20 or v > 1000:
+            raise ValueError("Location radius must be between 20 and 1000 metres")
+        return v
+
+    @field_validator("latitude")
+    @classmethod
+    def v_latitude(cls, v):
+        if v is not None and (v < -90 or v > 90):
+            raise ValueError("Latitude must be between -90 and 90")
+        return v
+
+    @field_validator("longitude")
+    @classmethod
+    def v_longitude(cls, v):
+        if v is not None and (v < -180 or v > 180):
+            raise ValueError("Longitude must be between -180 and 180")
+        return v
+
+    @model_validator(mode="after")
+    def location_pair(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Enter both latitude and longitude, or leave both empty")
+        return self
+
+
+class SubjectIn(BaseModel):
+    name: str
+    code: str
+
+    @field_validator("name")
+    @classmethod
+    def v_name(cls, v):
+        return clean_text(v, "Subject name", 100)
+
+    @field_validator("code")
+    @classmethod
+    def v_code(cls, v):
+        return clean_text(v, "Subject code", 20).upper()
+
+
+class AddStudentRequest(BaseModel):
+    usn: str
+
+    @field_validator("usn")
+    @classmethod
+    def v_usn(cls, v):
+        return clean_text(v, "USN / Student ID", 40).upper()
+
+
+class InviteToggle(BaseModel):
+    open: bool
+
+
+class JoinRequest(BaseModel):
+    code: str
+
+    @field_validator("code")
+    @classmethod
+    def v_code(cls, v):
+        return clean_text((v or "").replace(" ", ""), "Invite code", 20).upper()
+
+
+class SessionCreate(BaseModel):
+    class_id: int
+    subject_id: int
+    method: Literal["qr", "session_id", "manual"]
+    duration_minutes: int = 15
+    require_gps: bool = True
+
+    @field_validator("duration_minutes")
+    @classmethod
+    def v_duration(cls, v):
+        if v < 5 or v > 180:
+            raise ValueError("Duration must be between 5 and 180 minutes")
+        return v
+
+
+class MarkRequest(BaseModel):
+    method: Literal["qr", "session_id"]
+    session_code: str
+    token: str | None = None
+    device_id: str
+    latitude: float | None = None
+    longitude: float | None = None
+    accuracy: float | None = None
+    gps_unavailable: bool = False
+
+    @field_validator("session_code")
+    @classmethod
+    def v_code(cls, v):
+        return clean_text((v or "").replace(" ", ""), "Session ID", 20).upper()
+
+    @field_validator("device_id")
+    @classmethod
+    def v_device(cls, v):
+        v = (v or "").strip()
+        if len(v) < 16 or len(v) > 128:
+            raise ValueError("Invalid device identifier. Refresh the page and try again")
+        return v
+
+
+class RecordUpdate(BaseModel):
+    status: Literal["present", "late", "absent"]
+
+
+class ManualMark(BaseModel):
+    student_id: int
+    status: Literal["present", "late", "absent"]
+
+
+class ManualSave(BaseModel):
+    marks: list[ManualMark]
+
+
+TIME_RE = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
+
+
+class CorrectionCreate(BaseModel):
+    session_id: int
+    reason: str
+
+    @field_validator("reason")
+    @classmethod
+    def v_reason(cls, v):
+        v = (v or "").strip()
+        if len(v) < 5:
+            raise ValueError("Explain the problem in at least 5 characters")
+        if len(v) > 500:
+            raise ValueError("Reason is too long (maximum 500 characters)")
+        return v
+
+
+class CorrectionResolve(BaseModel):
+    action: Literal["approve", "reject"]
+    note: str = ""
+
+    @field_validator("note")
+    @classmethod
+    def v_note(cls, v):
+        v = (v or "").strip()
+        if len(v) > 300:
+            raise ValueError("Note is too long (maximum 300 characters)")
+        return v
+
+
+class TimetableIn(BaseModel):
+    class_id: int
+    subject_id: int
+    day_of_week: int
+    start_time: str
+    end_time: str
+    room: str = ""
+
+    @field_validator("day_of_week")
+    @classmethod
+    def v_day(cls, v):
+        if v < 0 or v > 6:
+            raise ValueError("Day must be between 0 (Monday) and 6 (Sunday)")
+        return v
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def v_time(cls, v):
+        v = (v or "").strip()
+        if not TIME_RE.match(v):
+            raise ValueError("Time must look like 09:30")
+        return v
+
+    @field_validator("room")
+    @classmethod
+    def v_room(cls, v):
+        v = (v or "").strip()
+        if len(v) > 40:
+            raise ValueError("Room is too long")
+        return v
+
+    @model_validator(mode="after")
+    def order(self):
+        if self.start_time >= self.end_time:
+            raise ValueError("End time must be after start time")
+        return self

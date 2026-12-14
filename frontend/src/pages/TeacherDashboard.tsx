@@ -10,8 +10,17 @@ interface TeacherData {
   sessions_conducted: number;
   todays_attendance: number;
   average_attendance: number | null;
-  recent_sessions: unknown[];
-  low_attendance_alerts: unknown[];
+  recent_sessions: {
+    id: number;
+    class_name: string;
+    subject_name: string;
+    method: string;
+    status: string;
+    started_at: string;
+    present: number;
+    enrolled: number;
+  }[];
+  low_attendance_alerts: { student_id: number; name: string; usn: string; subject_name: string; percentage: number }[];
 }
 
 export default function TeacherDashboard() {
@@ -59,11 +68,37 @@ export default function TeacherDashboard() {
           {data && data.recent_sessions.length === 0 && (
             <p className="muted">No sessions yet. They will appear here after you take attendance.</p>
           )}
+          {data && data.recent_sessions.length > 0 && (
+            <ul className="plain-list">
+              {data.recent_sessions.map((s) => (
+                <li key={s.id}>
+                  <span>
+                    <Link to={`/teacher/sessions/${s.id}`}><strong>{s.class_name}</strong></Link>{" "}
+                    <span className="muted">{s.subject_name}, {new Date(s.started_at).toLocaleString()}</span>
+                  </span>
+                  <span>{s.present} / {s.enrolled}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
         <section className="card">
           <h2>Low Attendance Alerts</h2>
           {data && data.low_attendance_alerts.length === 0 && (
             <p className="muted">No alerts. Students below the attendance limit will be listed here.</p>
+          )}
+          {data && data.low_attendance_alerts.length > 0 && (
+            <>
+              <ul className="plain-list">
+                {data.low_attendance_alerts.map((a) => (
+                  <li key={`${a.student_id}-${a.subject_name}`}>
+                    <span><strong>{a.name}</strong> <span className="muted">{a.usn}, {a.subject_name}</span></span>
+                    <span className="low-pct">{a.percentage}%</span>
+                  </li>
+                ))}
+              </ul>
+              <Link to="/teacher/alerts">See all alerts</Link>
+            </>
           )}
         </section>
       </div>

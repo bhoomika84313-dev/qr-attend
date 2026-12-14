@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 const features = [
-  ["Dynamic QR Attendance", "A QR code that refreshes every 30 seconds, so a screenshot shared later does not work."],
+  ["Dynamic QR Attendance", "A QR code that refreshes every few seconds, so a screenshot shared later does not work."],
   ["GPS-Based Verification", "Check that students are inside the classroom radius. Unclear readings go to the teacher for review."],
   ["Unique Session ID", "Every session gets its own random ID. Teachers can share it when scanning is not practical."],
   ["Device Registration", "Each student account is tied to a registered device, with a verified process to change it."],
@@ -89,15 +89,15 @@ function HeroQr() {
     return () => clearInterval(timer);
   }, []);
 
-  const seconds = 30 - (tick % 30);
-  const cycle = Math.floor(tick / 30) + 1;
+  const seconds = 5 - (tick % 5);
+  const cycle = Math.floor(tick / 5) + 1;
 
   const cells = useMemo(() => seededCells(cycle), [cycle]);
   const size = 21;
   const cell = 10;
 
   return (
-    <figure className="hero-qr" aria-label="Illustration of a QR code that refreshes every 30 seconds">
+    <figure className="hero-qr" aria-label="Illustration of a QR code that refreshes every few seconds">
       <div className="hero-qr-card">
         <svg viewBox={`0 0 ${size * cell} ${size * cell}`} width="100%" role="img" aria-hidden="true">
           {cells.map((row, r) =>
@@ -110,7 +110,7 @@ function HeroQr() {
       </div>
       <div className="hero-qr-timer">
         <div className="timer-bar">
-          <span style={{ width: `${(seconds / 30) * 100}%` }} />
+          <span style={{ width: `${(seconds / 5) * 100}%` }} />
         </div>
         <span>New code in {seconds}s</span>
       </div>

@@ -1,4 +1,5 @@
 import { useAuth } from "../auth";
+import DeviceCard from "../components/DeviceCard";
 
 export default function Profile() {
   const { user } = useAuth();
@@ -37,6 +38,7 @@ export default function Profile() {
           </div>
         </dl>
       </div>
+      {user.role === "student" && <DeviceCard />}
     </div>
   );
 }
