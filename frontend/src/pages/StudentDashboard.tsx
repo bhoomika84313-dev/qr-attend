@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import StatusBadge from "../components/StatusBadge";
 
 interface StudentData {
   overall_percentage: number | null;
@@ -89,9 +90,7 @@ export default function StudentDashboard() {
               {data.recent_activity.map((a, i) => (
                 <li key={i}>
                   <span><strong>{a.subject_name}</strong> <span className="muted">{new Date(a.marked_at).toLocaleString()}</span></span>
-                  <span className={`badge ${a.status === "present" ? "badge-ok" : a.status === "late" ? "badge-warn" : a.status === "pending" ? "badge-review" : "badge-bad"}`}>
-                    {a.status === "pending" ? "needs review" : a.status}
-                  </span>
+                  <StatusBadge status={a.status} />
                 </li>
               ))}
             </ul>

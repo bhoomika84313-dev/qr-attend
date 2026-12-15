@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import StatusBadge from "../components/StatusBadge";
 
 interface DayEntry {
   subject_name: string;
@@ -99,6 +100,8 @@ export default function StudentCalendar() {
           <span><span className="dot dot-present" /> Present</span>
           <span><span className="dot dot-late" /> Late</span>
           <span><span className="dot dot-absent" /> Absent</span>
+          <span><span className="dot dot-od" /> On duty</span>
+          <span><span className="dot dot-leave" /> Leave</span>
           <span><span className="dot dot-pending" /> Needs review</span>
         </div>
       </div>
@@ -112,9 +115,7 @@ export default function StudentCalendar() {
               {detail.map((e, i) => (
                 <li key={i}>
                   <span>{e.subject_name}</span>
-                  <span className={`badge ${e.status === "present" ? "badge-ok" : e.status === "late" ? "badge-warn" : e.status === "pending" ? "badge-review" : "badge-bad"}`}>
-                    {e.status === "pending" ? "needs review" : e.status}
-                  </span>
+                  <StatusBadge status={e.status} />
                 </li>
               ))}
             </ul>

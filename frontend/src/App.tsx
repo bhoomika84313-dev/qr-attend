@@ -18,6 +18,7 @@ import StudentCalendar from "./pages/StudentCalendar";
 import StudentClasses from "./pages/StudentClasses";
 import StudentCorrections from "./pages/StudentCorrections";
 import StudentHistory from "./pages/StudentHistory";
+import StudentLeave from "./pages/StudentLeave";
 import StudentMark from "./pages/StudentMark";
 import StudentReports from "./pages/StudentReports";
 import StudentSubjectWise from "./pages/StudentSubjectWise";
@@ -30,6 +31,7 @@ import TeacherCorrections from "./pages/TeacherCorrections";
 import TeacherCreateSession from "./pages/TeacherCreateSession";
 import TeacherDashboard from "./pages/TeacherDashboard";
 import TeacherHistory from "./pages/TeacherHistory";
+import TeacherLeave from "./pages/TeacherLeave";
 import TeacherLive from "./pages/TeacherLive";
 import TeacherManual from "./pages/TeacherManual";
 import TeacherRecords from "./pages/TeacherRecords";
@@ -103,6 +105,7 @@ export default function App() {
           <Route path="reports" element={<TeacherReports />} />
           <Route path="alerts" element={<TeacherAlerts />} />
           <Route path="corrections" element={<TeacherCorrections />} />
+          <Route path="leave" element={<TeacherLeave />} />
           <Route path="timetable" element={<TeacherTimetable />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path=":section" element={<ComingSoon role="teacher" />} />
@@ -120,6 +123,7 @@ export default function App() {
           <Route path="timetable" element={<StudentTimetable />} />
           <Route path="reports" element={<StudentReports />} />
           <Route path="corrections" element={<StudentCorrections />} />
+          <Route path="leave" element={<StudentLeave />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path=":section" element={<ComingSoon role="student" />} />
         </Route>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import QrDisplay from "../components/QrDisplay";
+import { downloadCsv } from "../lib/export";
 import type { SessionDetail, SessionStudent } from "../types";
 
 function formatClock(total: number): string {
@@ -15,6 +16,8 @@ function statusBadge(s: SessionStudent) {
   if (s.status === "present") return <span className="badge badge-ok">Present</span>;
   if (s.status === "late") return <span className="badge badge-warn">Late</span>;
   if (s.status === "pending") return <span className="badge badge-review">Needs review</span>;
+  if (s.status === "od") return <span className="badge badge-od">On duty</span>;
+  if (s.status === "leave") return <span className="badge badge-muted">Leave</span>;
   return <span className="badge badge-bad">Absent</span>;
 }
 
@@ -96,7 +99,26 @@ export default function TeacherSession() {
   const ended = data.status === "ended";
   const term = filter.trim().toLowerCase();
   const students = data.students.filter((s) => !term || s.full_name.toLowerCase().includes(term) || s.usn.toLowerCase().includes(term));
-  const attended = data.present + data.late;
+  const attended = data.present + data.late + data.od;
+
+  function exportSheet() {
+    if (!data) return;
+    const label: Record<string, string> = { present: "Present", late: "Late", absent: "Absent", pending: "Needs review", od: "On duty (OD)", leave: "Leave" };
+    downloadCsv(`attendance-${data.class_name}-${data.subject_name}-${data.id}.csv`.replace(/[^A-Za-z0-9._-]+/g, "_"), [
+      ["Class", data.class_name, "Subject", data.subject_name],
+      ["Started", data.started_at ? new Date(data.started_at).toLocaleString() : "", "Method", data.method],
+      [],
+      ["USN", "Name", "Status", "Marked by", "Time", "Note"],
+      ...data.students.map((s) => [
+        s.usn,
+        s.full_name,
+        s.status ? label[s.status] : "Not marked",
+        s.marked_by ?? "",
+        s.marked_at ? new Date(s.marked_at).toLocaleTimeString() : "",
+        s.flag_reason,
+      ]),
+    ]);
+  }
 
   return (
     <div>
@@ -149,6 +171,7 @@ export default function TeacherSession() {
       <div className="stat-grid">
         <div className="stat"><span className="stat-label">Attended</span><strong className="stat-value">{attended} / {data.enrolled}</strong></div>
         <div className="stat"><span className="stat-label">Late</span><strong className="stat-value">{data.late}</strong></div>
+        <div className="stat"><span className="stat-label">On duty / leave</span><strong className="stat-value">{data.od + data.leave}</strong></div>
         <div className="stat"><span className="stat-label">Needs review</span><strong className="stat-value">{data.pending}</strong></div>
         <div className="stat"><span className="stat-label">{ended ? "Absent" : "Not yet marked"}</span><strong className="stat-value">{ended ? data.absent : data.not_marked}</strong></div>
       </div>
@@ -156,6 +179,7 @@ export default function TeacherSession() {
       <section className="card">
         <div className="page-head">
           <h2>Students</h2>
+          <button className="btn btn-outline btn-sm" onClick={exportSheet}>Export CSV</button>
           <input className="input search-input" placeholder="Search name or USN" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Search students" />
         </div>
         <div className="table-wrap">
@@ -192,6 +216,8 @@ export default function TeacherSession() {
                         <option value="present">Present</option>
                         <option value="late">Late</option>
                         <option value="absent">Absent</option>
+                        <option value="od">On duty (OD)</option>
+                        <option value="leave">Leave</option>
                       </select>
                     )}
                   </td>

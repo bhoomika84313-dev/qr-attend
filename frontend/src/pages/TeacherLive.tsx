@@ -45,7 +45,7 @@ export default function TeacherLive() {
             <h2>{s.class_name}</h2>
             <p className="muted">{s.subject_name} - {s.method === "qr" ? "QR code" : s.method === "session_id" ? "Session ID" : "Manual"}</p>
             <div className="chips">
-              <span className="chip">{s.present + s.late} / {s.enrolled} attended</span>
+              <span className="chip">{s.present + s.late + s.od} / {s.enrolled} attended</span>
               {s.pending > 0 && <span className="chip chip-review">{s.pending} need review</span>}
               <span className="chip">{s.status === "paused" ? "Paused" : "Running"}</span>
             </div>

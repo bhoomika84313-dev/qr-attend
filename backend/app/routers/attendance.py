@@ -12,6 +12,7 @@ from app.database import get_db
 from app.deps import require_student, require_teacher
 from app.emailer import send_email
 from app.models import (
+    LeaveRequest,
     AttendanceRecord,
     AttendanceSession,
     AuditLog,
@@ -33,7 +34,7 @@ from app.security import hash_token
 router = APIRouter(prefix="/api", tags=["attendance"])
 
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-ATTENDED = ("present", "late")
+ATTENDED = ("present", "late", "od")
 METHOD_LABEL = {"qr": "the QR code", "session_id": "the Session ID"}
 
 
@@ -146,17 +147,32 @@ def finalize_session(db: Session, session: AttendanceSession, at=None) -> None:
     session.ended_at = at or utcnow()
     enrolled = [row[0] for row in db.query(Enrolment.student_id).filter(Enrolment.class_id == session.class_id).all()]
     marked = {row[0] for row in db.query(AttendanceRecord.student_id).filter(AttendanceRecord.session_id == session.id).all()}
+    day = session.started_at.strftime("%Y-%m-%d")
+    leave_status = {}
+    for leave in (
+        db.query(LeaveRequest)
+        .filter(
+            LeaveRequest.class_id == session.class_id,
+            LeaveRequest.status == "approved",
+            LeaveRequest.start_date <= day,
+            LeaveRequest.end_date >= day,
+        )
+        .all()
+    ):
+        leave_status[leave.student_id] = ("od" if leave.leave_type == "od" else "leave", leave.leave_type)
     for student_id in enrolled:
         if student_id not in marked:
+            status, kind = leave_status.get(student_id, ("absent", ""))
             db.add(
                 AttendanceRecord(
                     session_id=session.id,
                     student_id=student_id,
-                    status="absent",
+                    status=status,
                     method=session.method,
                     marked_by="system",
                     marked_at=session.ended_at,
                     gps_status="not_required",
+                    flag_reason=("Approved leave: " + kind) if kind else "",
                 )
             )
     db.flush()
@@ -194,6 +210,8 @@ def session_out(db: Session, s: AttendanceSession) -> dict:
     late = counts.get("late", 0)
     absent = counts.get("absent", 0)
     pending = counts.get("pending", 0)
+    on_duty = counts.get("od", 0)
+    on_leave = counts.get("leave", 0)
     return {
         "id": s.id,
         "class_id": s.class_id,
@@ -214,7 +232,9 @@ def session_out(db: Session, s: AttendanceSession) -> dict:
         "late": late,
         "absent": absent,
         "pending": pending,
-        "not_marked": max(0, enrolled - present - late - absent - pending),
+        "od": on_duty,
+        "leave": on_leave,
+        "not_marked": max(0, enrolled - present - late - absent - pending - on_duty - on_leave),
     }
 
 

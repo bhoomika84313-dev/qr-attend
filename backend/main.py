@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from app import models
 from app.config import CORS_ORIGINS
 from app.database import Base, engine
-from app.routers import attendance, auth, classes, corrections, dashboard, notifications, records, timetable
+from app.routers import attendance, auth, classes, corrections, dashboard, leave, notifications, records, timetable
 
 Base.metadata.create_all(bind=engine)
 
@@ -40,6 +40,7 @@ app.include_router(classes.router)
 app.include_router(attendance.router)
 app.include_router(records.router)
 app.include_router(corrections.router)
+app.include_router(leave.router)
 app.include_router(timetable.router)
 app.include_router(notifications.router)
 

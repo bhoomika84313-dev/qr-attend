@@ -22,9 +22,9 @@ from app.models import (
 
 router = APIRouter(prefix="/api", tags=["records"])
 
-ATTENDED = ("present", "late")
-COUNTED = ("present", "late", "absent")
-STATUSES = ("present", "late", "absent", "pending")
+ATTENDED = ("present", "late", "od")
+COUNTED = ("present", "late", "absent", "od")
+STATUSES = ("present", "late", "absent", "pending", "od", "leave")
 
 
 def iso(value):
@@ -76,7 +76,7 @@ def student_subject_counts(db: Session, student_id: int, date_from=None, date_to
         query = query.filter(AttendanceSession.started_at < date_to)
     counts = {}
     for subject_id, status, n in query.group_by(AttendanceSession.subject_id, AttendanceRecord.status).all():
-        entry = counts.setdefault(subject_id, {"present": 0, "late": 0, "absent": 0})
+        entry = counts.setdefault(subject_id, {"present": 0, "late": 0, "absent": 0, "od": 0})
         entry[status] = n
     return counts
 
@@ -96,8 +96,8 @@ def subject_rows(db: Session, student_id: int, threshold: int, date_from=None, d
     counts = student_subject_counts(db, student_id, date_from, date_to)
     rows = []
     for subject, classroom in enrolled_subjects(db, student_id):
-        c = counts.get(subject.id, {"present": 0, "late": 0, "absent": 0})
-        attended = c["present"] + c["late"]
+        c = counts.get(subject.id, {"present": 0, "late": 0, "absent": 0, "od": 0})
+        attended = c["present"] + c["late"] + c["od"]
         total = attended + c["absent"]
         rows.append(
             {
@@ -107,6 +107,7 @@ def subject_rows(db: Session, student_id: int, threshold: int, date_from=None, d
                 "class_name": classroom.name,
                 "present": c["present"],
                 "late": c["late"],
+                "od": c["od"],
                 "absent": c["absent"],
                 "attended": attended,
                 "total": total,
@@ -420,7 +421,7 @@ def teacher_report(
 
     counts: dict = {}
     for student_id, status, n in record_query.group_by(AttendanceRecord.student_id, AttendanceRecord.status).all():
-        counts.setdefault(student_id, {"present": 0, "late": 0, "absent": 0})[status] = n
+        counts.setdefault(student_id, {"present": 0, "late": 0, "absent": 0, "od": 0})[status] = n
 
     students = (
         db.query(Student)
@@ -431,8 +432,8 @@ def teacher_report(
     )
     rows = []
     for student in students:
-        c = counts.get(student.id, {"present": 0, "late": 0, "absent": 0})
-        attended = c["present"] + c["late"]
+        c = counts.get(student.id, {"present": 0, "late": 0, "absent": 0, "od": 0})
+        attended = c["present"] + c["late"] + c["od"]
         total = attended + c["absent"]
         rows.append(
             {
@@ -440,6 +441,7 @@ def teacher_report(
                 "name": student.full_name,
                 "present": c["present"],
                 "late": c["late"],
+                "od": c["od"],
                 "absent": c["absent"],
                 "attended": attended,
                 "total": total,
@@ -457,4 +459,61 @@ def teacher_report(
         "sessions": session_query.scalar() or 0,
         "average": percent(all_attended, all_total),
         "rows": rows,
+    }
+
+
+@router.get("/teacher/sheet")
+def attendance_sheet(
+    class_id: int,
+    subject_id: int | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    teacher: Teacher = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    classroom = db.get(ClassRoom, class_id)
+    if classroom is None or classroom.teacher_id != teacher.id:
+        raise HTTPException(status_code=404, detail="Class not found")
+    subject = None
+    if subject_id is not None:
+        subject = db.get(Subject, subject_id)
+        if subject is None or subject.class_id != classroom.id:
+            raise HTTPException(status_code=400, detail="Choose a subject that belongs to this class")
+    start, end = parse_date(date_from), parse_date(date_to, end=True)
+
+    query = (
+        db.query(AttendanceSession, Subject)
+        .join(Subject, AttendanceSession.subject_id == Subject.id)
+        .filter(AttendanceSession.class_id == classroom.id, AttendanceSession.status == "ended")
+    )
+    if subject is not None:
+        query = query.filter(AttendanceSession.subject_id == subject.id)
+    if start is not None:
+        query = query.filter(AttendanceSession.started_at >= start)
+    if end is not None:
+        query = query.filter(AttendanceSession.started_at < end)
+    sessions = query.order_by(AttendanceSession.started_at).limit(100).all()
+
+    marks: dict = {}
+    if sessions:
+        ids = [s.id for s, _ in sessions]
+        for session_id, student_id, status in (
+            db.query(AttendanceRecord.session_id, AttendanceRecord.student_id, AttendanceRecord.status)
+            .filter(AttendanceRecord.session_id.in_(ids))
+            .all()
+        ):
+            marks.setdefault(student_id, {})[str(session_id)] = status
+
+    students = (
+        db.query(Student)
+        .join(Enrolment, Enrolment.student_id == Student.id)
+        .filter(Enrolment.class_id == classroom.id)
+        .order_by(Student.usn)
+        .all()
+    )
+    return {
+        "class_name": classroom.name,
+        "subject_name": subject.name if subject else "All subjects",
+        "sessions": [{"id": s.id, "date": iso(s.started_at), "subject_name": sub.name} for s, sub in sessions],
+        "students": [{"usn": st.usn, "name": st.full_name, "marks": marks.get(st.id, {})} for st in students],
     }

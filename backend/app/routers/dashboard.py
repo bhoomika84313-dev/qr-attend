@@ -21,8 +21,8 @@ from app.models import (
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 
-ATTENDED = ("present", "late")
-COUNTED = ("present", "late", "absent")
+ATTENDED = ("present", "late", "od")
+COUNTED = ("present", "late", "absent", "od")
 
 
 def iso(value):

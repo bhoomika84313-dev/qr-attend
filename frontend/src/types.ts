@@ -80,6 +80,8 @@ export interface SessionInfo {
   late: number;
   absent: number;
   pending: number;
+  od: number;
+  leave: number;
   not_marked: number;
 }
 
@@ -87,7 +89,7 @@ export interface SessionStudent {
   student_id: number;
   full_name: string;
   usn: string;
-  status: "present" | "late" | "absent" | "pending" | null;
+  status: "present" | "late" | "absent" | "pending" | "od" | "leave" | null;
   method: string | null;
   marked_by: string | null;
   marked_at: string | null;

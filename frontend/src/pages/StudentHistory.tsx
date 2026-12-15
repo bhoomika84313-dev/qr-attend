@@ -77,6 +77,8 @@ export default function StudentHistory() {
           <option value="late">Late</option>
           <option value="absent">Absent</option>
           <option value="pending">Needs review</option>
+          <option value="od">On duty (OD)</option>
+          <option value="leave">Leave</option>
         </select>
         <input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" />
         <input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" />

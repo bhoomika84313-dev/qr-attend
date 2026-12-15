@@ -18,6 +18,7 @@ export const teacherNav: NavItem[] = [
   { path: "reports", label: "Attendance Reports" },
   { path: "alerts", label: "Low Attendance Alerts" },
   { path: "corrections", label: "Correction Requests" },
+  { path: "leave", label: "Leave Requests" },
   { path: "timetable", label: "Timetable" },
   { path: "notifications", label: "Notifications" },
   { path: "profile", label: "Profile" },
@@ -34,6 +35,7 @@ export const studentNav: NavItem[] = [
   { path: "timetable", label: "Timetable" },
   { path: "reports", label: "Attendance Reports" },
   { path: "corrections", label: "Correction Requests" },
+  { path: "leave", label: "Leave Requests" },
   { path: "notifications", label: "Notifications" },
   { path: "profile", label: "Profile" },
 ];

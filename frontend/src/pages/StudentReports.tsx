@@ -8,7 +8,7 @@ interface Report {
   generated_at: string;
   date_from: string | null;
   date_to: string | null;
-  subjects: { name: string; code: string; class_name: string; attended: number; late: number; absent: number; total: number; percentage: number | null }[];
+  subjects: { name: string; code: string; class_name: string; attended: number; late: number; od: number; absent: number; total: number; percentage: number | null }[];
   overall: { attended: number; total: number; percentage: number | null };
   records: { date: string; subject_name: string; status: string; method: string }[];
 }
@@ -46,9 +46,9 @@ export default function StudentReports() {
       ["Attendance report", report.student.name, report.student.usn],
       ["Period", range(report)],
       [],
-      ["Subject", "Code", "Class", "Attended", "Late", "Absent", "Total", "Percentage"],
-      ...report.subjects.map((s) => [s.name, s.code, s.class_name, s.attended, s.late, s.absent, s.total, s.percentage === null ? "" : s.percentage]),
-      ["Overall", "", "", report.overall.attended, "", "", report.overall.total, report.overall.percentage === null ? "" : report.overall.percentage],
+      ["Subject", "Code", "Class", "Attended", "Late", "OD", "Absent", "Total", "Percentage"],
+      ...report.subjects.map((s) => [s.name, s.code, s.class_name, s.attended, s.late, s.od, s.absent, s.total, s.percentage === null ? "" : s.percentage]),
+      ["Overall", "", "", report.overall.attended, "", "", "", report.overall.total, report.overall.percentage === null ? "" : report.overall.percentage],
       [],
       ["Date", "Subject", "Status", "Method"],
       ...report.records.map((r) => [fmtDateTime(r.date), r.subject_name, r.status, methodLabel(r.method)]),

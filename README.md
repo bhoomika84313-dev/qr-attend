@@ -1,4 +1,4 @@
-# QR-Attend - Part 4
+# QR-Attend - Part 4 + leave requests and CSV sheets
 
 Smart Attendance Management System. Part 1: landing page, registration, login, password reset,
 email verification, dashboards. Part 2: classes, subjects, enrolment. Part 3: attendance sessions. Part 4: history, reports, alerts, corrections, notifications, timetable.
@@ -11,6 +11,14 @@ email verification, dashboards. Part 2: classes, subjects, enrolment. Part 3: at
 - Forgot password and reset, email verification links
 - Landing page, both dashboards, profile page, attendance shortage calculator
 - Responsive layout
+
+## Leave requests and CSV sheets (written, NOT yet run by me)
+- Student: Leave Requests (Personal, Medical, On duty OD), dates, reason, choose which classes; can cancel while pending
+- Teacher: Leave Requests (approve or reject with a note)
+- Approved OD counts as attended. Approved personal or medical leave is left out of the percentage (neither attended nor absent)
+- Approval updates absences already recorded on those dates; sessions that end later follow the same rule
+- Teacher: export a session sheet (CSV) from the session page, and a class attendance sheet (CSV, one row per student, one column per finished session) from Reports
+- Teachers can also set a student to OD or Leave by hand on the session page
 
 ## Part 4 (written, NOT yet run by me)
 - Student: Attendance History (filters), Subject-Wise Attendance (classes to attend or can miss), Attendance Calendar, Timetable, Reports (CSV and PDF), Correction Requests, Notifications

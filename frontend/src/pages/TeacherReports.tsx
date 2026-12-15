@@ -4,6 +4,13 @@ import { downloadCsv, downloadPdf } from "../lib/export";
 import { fmtDate, pct } from "../lib/format";
 import type { ClassDetailData, ClassSummary } from "../types";
 
+interface Sheet {
+  class_name: string;
+  subject_name: string;
+  sessions: { id: number; date: string; subject_name: string }[];
+  students: { usn: string; name: string; marks: Record<string, string> }[];
+}
+
 interface Report {
   class_name: string;
   subject_name: string;
@@ -12,7 +19,7 @@ interface Report {
   generated_at: string;
   sessions: number;
   average: number | null;
-  rows: { usn: string; name: string; present: number; late: number; absent: number; attended: number; total: number; percentage: number | null }[];
+  rows: { usn: string; name: string; present: number; late: number; od: number; absent: number; attended: number; total: number; percentage: number | null }[];
 }
 
 export default function TeacherReports() {
@@ -58,6 +65,55 @@ export default function TeacherReports() {
     }
   }
 
+  async function sheet() {
+    setError("");
+    if (!classId) {
+      setError("Select a class.");
+      return;
+    }
+    const params = new URLSearchParams({ class_id: classId });
+    if (subjectId) params.set("subject_id", subjectId);
+    if (from) params.set("date_from", from);
+    if (to) params.set("date_to", to);
+    try {
+      const data = await api<Sheet>(`/api/teacher/sheet?${params.toString()}`);
+      if (data.sessions.length === 0) {
+        setError("No finished sessions in this period. End a session first.");
+        return;
+      }
+      const code: Record<string, string> = { present: "P", late: "L", absent: "A", od: "OD", leave: "LV", pending: "?" };
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const heads = data.sessions.map((s) => {
+        const d = new Date(s.date);
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())} ${s.subject_name}`;
+      });
+      const body = data.students.map((st) => {
+        let p = 0, l = 0, od = 0, lv = 0, a = 0;
+        const cells = data.sessions.map((s) => {
+          const status = st.marks[String(s.id)];
+          if (status === "present") p++;
+          else if (status === "late") l++;
+          else if (status === "od") od++;
+          else if (status === "leave") lv++;
+          else if (status === "absent") a++;
+          return status ? code[status] : "";
+        });
+        const attended = p + l + od;
+        const counted = attended + a;
+        return [st.usn, st.name, ...cells, p, l, od, lv, a, counted ? Math.round((attended * 1000) / counted) / 10 : ""];
+      });
+      downloadCsv(`attendance-sheet-${data.class_name}-${data.subject_name}.csv`.replace(/[^A-Za-z0-9._-]+/g, "_"), [
+        ["Attendance sheet", data.class_name, data.subject_name],
+        ["P = present, L = late, A = absent, OD = on duty, LV = leave, ? = needs review"],
+        [],
+        ["USN", "Name", ...heads, "Present", "Late", "OD", "Leave", "Absent", "Percentage"],
+        ...body,
+      ]);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
   function period(r: Report): string {
     if (!r.date_from && !r.date_to) return "All dates";
     return `${r.date_from ?? "start"} to ${r.date_to ?? "today"}`;
@@ -73,8 +129,8 @@ export default function TeacherReports() {
       ["Attendance report", report.class_name, report.subject_name],
       ["Period", period(report), "Sessions", report.sessions],
       [],
-      ["USN", "Name", "Present", "Late", "Absent", "Attended", "Total", "Percentage"],
-      ...report.rows.map((r) => [r.usn, r.name, r.present, r.late, r.absent, r.attended, r.total, r.percentage === null ? "" : r.percentage]),
+      ["USN", "Name", "Present", "Late", "OD", "Absent", "Attended", "Total", "Percentage"],
+      ...report.rows.map((r) => [r.usn, r.name, r.present, r.late, r.od, r.absent, r.attended, r.total, r.percentage === null ? "" : r.percentage]),
     ]);
   }
 
@@ -116,7 +172,9 @@ export default function TeacherReports() {
         <input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" />
         <input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" />
         <button className="btn btn-primary" onClick={load} disabled={busy}>{busy ? "Loading..." : "Create report"}</button>
+        <button className="btn btn-outline" onClick={sheet} disabled={!classId}>Attendance sheet (CSV)</button>
       </div>
+      <p className="hint">The attendance sheet has one row per student and one column per finished session, with totals at the end.</p>
       {error && <div className="notice notice-error">{error}</div>}
       {report && (
         <div className="card">

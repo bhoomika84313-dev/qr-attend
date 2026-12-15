@@ -1,14 +1,18 @@
 import json
 import smtplib
+import urllib.error
 import urllib.request
 from email.message import EmailMessage
+from email.utils import parseaddr
 
-from app.config import EMAIL_FROM, RESEND_API_KEY, SMTP_HOST, SMTP_PASSWORD, SMTP_PORT, SMTP_USER
+from app.config import BREVO_API_KEY, EMAIL_FROM, RESEND_API_KEY, SMTP_HOST, SMTP_PASSWORD, SMTP_PORT, SMTP_USER
 
 
 def send_email(to: str, subject: str, body: str) -> None:
     try:
-        if RESEND_API_KEY:
+        if BREVO_API_KEY:
+            _send_brevo(to, subject, body)
+        elif RESEND_API_KEY:
             _send_resend(to, subject, body)
         elif SMTP_HOST:
             _send_smtp(to, subject, body)
@@ -21,6 +25,26 @@ def send_email(to: str, subject: str, body: str) -> None:
             print("=" * 60 + "\n")
     except Exception as exc:
         print(f"Could not send email to {to}: {exc}")
+
+
+def _send_brevo(to: str, subject: str, body: str) -> None:
+    name, address = parseaddr(EMAIL_FROM)
+    payload = {
+        "sender": {"name": name or "QR-Attend", "email": address},
+        "to": [{"email": to}],
+        "subject": subject,
+        "textContent": body,
+    }
+    request = urllib.request.Request(
+        "https://api.brevo.com/v3/smtp/email",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"api-key": BREVO_API_KEY, "Content-Type": "application/json", "accept": "application/json"},
+        method="POST",
+    )
+    try:
+        urllib.request.urlopen(request, timeout=15).read()
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"Brevo refused the email: {exc.code} {exc.read().decode('utf-8', 'replace')}")
 
 
 def _send_resend(to: str, subject: str, body: str) -> None:

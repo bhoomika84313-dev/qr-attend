@@ -350,3 +350,9 @@ textarea.input { resize: vertical; font-family: inherit; }
   .cal-cell { min-height: 52px; }
   .segmented.four { grid-template-columns: 1fr 1fr; }
 }
+
+/* Leave and OD */
+.badge-od { background: #e3f1f8; color: #2d5d78; }
+.dot-od { background: var(--primary); }
+.dot-leave { background: #b9c0c6; }
+.block-check { display: flex; margin-bottom: 0.4rem; }

@@ -275,7 +275,7 @@ class MarkRequest(BaseModel):
 
 
 class RecordUpdate(BaseModel):
-    status: Literal["present", "late", "absent"]
+    status: Literal["present", "late", "absent", "od", "leave"]
 
 
 class ManualMark(BaseModel):
@@ -353,4 +353,52 @@ class TimetableIn(BaseModel):
     def order(self):
         if self.start_time >= self.end_time:
             raise ValueError("End time must be after start time")
+        return self
+
+
+class LeaveCreate(BaseModel):
+    class_ids: list[int]
+    leave_type: Literal["personal", "medical", "od"]
+    start_date: str
+    end_date: str
+    reason: str
+
+    @field_validator("class_ids")
+    @classmethod
+    def v_classes(cls, v):
+        v = list(dict.fromkeys(v))
+        if not v:
+            raise ValueError("Select at least one class")
+        if len(v) > 20:
+            raise ValueError("Too many classes selected")
+        return v
+
+    @field_validator("reason")
+    @classmethod
+    def v_reason(cls, v):
+        v = (v or "").strip()
+        if len(v) < 5:
+            raise ValueError("Explain the reason in at least 5 characters")
+        if len(v) > 500:
+            raise ValueError("Reason is too long (maximum 500 characters)")
+        return v
+
+    @model_validator(mode="after")
+    def check_dates(self):
+        from datetime import datetime, timedelta, timezone
+
+        try:
+            start = datetime.strptime(self.start_date, "%Y-%m-%d")
+            end = datetime.strptime(self.end_date, "%Y-%m-%d")
+        except ValueError:
+            raise ValueError("Dates must look like 2026-12-31")
+        today = datetime.now(timezone.utc).replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0)
+        if end < start:
+            raise ValueError("The end date cannot be before the start date")
+        if (end - start).days > 30:
+            raise ValueError("A leave request can cover at most 31 days")
+        if start < today - timedelta(days=30):
+            raise ValueError("Leave can only be requested for the last 30 days or later")
+        if end > today + timedelta(days=90):
+            raise ValueError("Leave can only be requested up to 90 days ahead")
         return self
